@@ -1,6 +1,7 @@
 package br.com.mediainfo
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -24,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import br.com.mediainfo.overlay.OverlayService
 import br.com.mediainfo.playback.PlaybackSessionStore
 import br.com.mediainfo.playback.PlaybackSnapshot
 import br.com.mediainfo.playback.TechnicalValue
@@ -38,17 +40,53 @@ class MainActivity : ComponentActivity() {
                     sessions = sessions,
                     onOpenNotificationAccess = {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    },
+                    onEnableOverlay = {
+                        if (Settings.canDrawOverlays(this)) {
+                            startOverlay(expanded = false)
+                        } else {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:$packageName")
+                            )
+                            startActivity(intent)
+                        }
+                    },
+                    onOpenSidePanel = {
+                        if (Settings.canDrawOverlays(this)) {
+                            startOverlay(expanded = true)
+                        } else {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:$packageName")
+                            )
+                            startActivity(intent)
+                        }
                     }
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Returning from Android's overlay permission screen starts the requested mode
+        // only after the user explicitly taps the corresponding button again.
+    }
+
+    private fun startOverlay(expanded: Boolean) {
+        val intent = Intent(this, OverlayService::class.java)
+            .putExtra(OverlayService.EXTRA_EXPANDED, expanded)
+        startService(intent)
     }
 }
 
 @Composable
 private fun MediaInfoHome(
     sessions: List<PlaybackSnapshot>,
-    onOpenNotificationAccess: () -> Unit
+    onOpenNotificationAccess: () -> Unit,
+    onEnableOverlay: () -> Unit,
+    onOpenSidePanel: () -> Unit
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
@@ -56,22 +94,29 @@ private fun MediaInfoHome(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("MEDIA INFO", style = MaterialTheme.typography.headlineLarge)
                     Text(
                         "Monitor técnico de reprodução",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Button(onClick = onOpenNotificationAccess) {
-                        Text("Configurar acesso às notificações")
+                    Button(onClick = onOpenNotificationAccess, modifier = Modifier.fillMaxWidth()) {
+                        Text("1 · Autorizar detecção de mídia")
+                    }
+                    Button(onClick = onEnableOverlay, modifier = Modifier.fillMaxWidth()) {
+                        Text("2 · Abrir janela flutuante")
+                    }
+                    Button(onClick = onOpenSidePanel, modifier = Modifier.fillMaxWidth()) {
+                        Text("3 · Abrir painel lateral")
                     }
                     Text(
-                        "As sessões abaixo são as que o Android disponibiliza. Dados técnicos " +
-                            "internos de streams protegidos podem não ser acessíveis.",
+                        "A janela flutuante exige a permissão Android “Exibir sobre outros apps”. " +
+                            "A detecção exige acesso às notificações. Ambas são opcionais e controladas por você.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text("Sessões detectadas: ${sessions.size}", style = MaterialTheme.typography.titleSmall)
                 }
             }
 
@@ -82,10 +127,10 @@ private fun MediaInfoHome(
                             modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("Nenhuma sessão detectada", style = MaterialTheme.typography.titleMedium)
+                            Text("Aguardando reprodução", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Ative o acesso acima e inicie uma reprodução em um app que publique " +
-                                    "uma sessão de mídia no Android.",
+                                "Ative a detecção e inicie uma reprodução em um app que publique " +
+                                    "uma sessão de mídia no Android. Alguns serviços podem não publicar sessões.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
