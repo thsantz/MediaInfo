@@ -1,6 +1,8 @@
 package br.com.mediainfo.playback
 
+import android.content.ComponentName
 import android.media.MediaMetadata
+import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -28,16 +30,17 @@ class PlaybackNotificationListener : NotificationListenerService() {
 
     private fun refreshActiveSessions() {
         try {
-            val sessions = getSystemService(android.media.session.MediaSessionManager::class.java)
-                ?.getActiveSessions(
-                    android.content.ComponentName(this, PlaybackNotificationListener::class.java)
-                )
-                .orEmpty()
+            val manager = getSystemService(MediaSessionManager::class.java)
+            val sessions = manager?.getActiveSessions(
+                ComponentName(this, PlaybackNotificationListener::class.java)
+            ).orEmpty()
 
-            sessions.forEach { controller ->
+            val snapshots = sessions.map { controller ->
                 val metadata = controller.metadata
                 val state = controller.playbackState
-                val snapshot = PlaybackSnapshot(
+                val position = state?.position?.takeIf { it >= 0L }
+
+                PlaybackSnapshot(
                     packageName = controller.packageName,
                     appLabel = resolveAppLabel(controller.packageName),
                     title = metadata.stringValue(MediaMetadata.METADATA_KEY_TITLE),
@@ -45,21 +48,24 @@ class PlaybackNotificationListener : NotificationListenerService() {
                     album = metadata.stringValue(MediaMetadata.METADATA_KEY_ALBUM),
                     durationMs = metadata.longValue(MediaMetadata.METADATA_KEY_DURATION),
                     positionMs = TechnicalValue(
-                        value = state?.position?.takeIf { it >= 0 },
-                        status = if (state?.position != null && state.position >= 0) {
-                            EvidenceStatus.CONFIRMED
-                        } else EvidenceStatus.UNAVAILABLE,
+                        value = position,
+                        status = if (position != null) EvidenceStatus.CONFIRMED
+                            else EvidenceStatus.UNAVAILABLE,
                         source = "Android MediaSession"
                     ),
                     playbackState = state.toReadableState(),
                     observedAtEpochMs = System.currentTimeMillis()
                 )
-                Log.d(TAG, "Session observed: $snapshot")
             }
+
+            PlaybackSessionStore.publish(snapshots)
+            snapshots.forEach { Log.d(TAG, "Session observed: $it") }
         } catch (security: SecurityException) {
             Log.w(TAG, "Media session access unavailable", security)
+            PlaybackSessionStore.publish(emptyList())
         } catch (error: Exception) {
             Log.e(TAG, "Unable to inspect active media sessions", error)
+            PlaybackSessionStore.publish(emptyList())
         }
     }
 
