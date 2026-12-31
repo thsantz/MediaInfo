@@ -104,8 +104,9 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
         val params = WindowManager.LayoutParams(
-            dp(if (expanded) 340 else 280),
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(if (expanded) 360 else 280),
+            if (expanded) WindowManager.LayoutParams.MATCH_PARENT
+                else WindowManager.LayoutParams.WRAP_CONTENT,
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -121,7 +122,9 @@ class OverlayService : Service() {
     private fun updateWindowSize() {
         val view = root ?: return
         val params = view.layoutParams as? WindowManager.LayoutParams ?: return
-        params.width = dp(if (expanded) 340 else 280)
+        params.width = dp(if (expanded) 360 else 280)
+        params.height = if (expanded) WindowManager.LayoutParams.MATCH_PARENT
+            else WindowManager.LayoutParams.WRAP_CONTENT
         windowManager.updateViewLayout(view, params)
     }
 
