@@ -37,3 +37,13 @@ Open this repository in the latest stable Android Studio and allow Gradle sync. 
 ## Permissions and user control
 
 Notification listener access and display-over-other-apps access are optional and must be explicitly enabled by the user in Android Settings. Media Info does not require root access.
+
+## Implemented in the initial development milestone
+
+- Android media-session observation through the system notification-listener permission.
+- Live in-process session state shared with the main screen and overlay.
+- Compact floating overlay and expanded technical side panel.
+- User-triggered overlay permission flow.
+- GitHub Actions debug APK build workflow.
+
+The current overlay reports only media-session metadata. Stream resolution, codec, bitrate, FPS, HDR and audio encoding are not inferred from device capabilities.
